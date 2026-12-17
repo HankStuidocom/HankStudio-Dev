@@ -462,6 +462,37 @@
     `;
   }
 
+  function parseSizeParts(sizeStr) {
+    const s = String(sizeStr || '').trim();
+    const m = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*(KB|MB|GB)?$/i);
+    if (m) return { num: m[1], unit: (m[2] || 'MB').toUpperCase() };
+    return { num: s.replace(/\s*(KB|MB|GB)$/i, ''), unit: 'MB' };
+  }
+
+  function combineSizeParts(num, unit) {
+    const n = String(num || '').trim();
+    if (!n) return '';
+    if (/(KB|MB|GB)$/i.test(n)) return n;
+    return `${n} ${unit || 'MB'}`;
+  }
+
+  function renderSizeInputHtml(sizeStr, labelText = 'File Size') {
+    const { num, unit } = parseSizeParts(sizeStr);
+    return `
+      <div class="text-xs text-on-surface-secondary">
+        <span>${labelText}</span>
+        <div class="mt-1 flex gap-1.5">
+          <input name="sizeNum" type="text" inputmode="decimal" value="${esc(num)}" placeholder="e.g. 14.2" class="w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+          <select name="sizeUnit" class="bg-canvas border border-border rounded-lg px-2.5 py-2 text-sm font-mono text-on-surface shrink-0">
+            <option value="KB" ${unit === 'KB' ? 'selected' : ''}>KB</option>
+            <option value="MB" ${unit === 'MB' ? 'selected' : ''}>MB</option>
+            <option value="GB" ${unit === 'GB' ? 'selected' : ''}>GB</option>
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
   function bindIconPicker(form) {
     const iconInp = form.querySelector('input[name="icon"]');
     const logoUrlInp = form.querySelector('input[name="logoUrl"]');
@@ -477,28 +508,6 @@
         });
       });
     });
-    // Status banner at top of workspace
-    if (!state.gh.token) {
-      const banner = document.createElement('div');
-      banner.className = 'bg-accent-tint/60 border border-accent-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs';
-      banner.innerHTML = `
-        <div class="text-on-surface">
-          <strong>Local Draft Mode:</strong> Edits &amp; deletes are saved in your browser. Connect your <strong>GitHub Token</strong> once so <strong>Publish Live</strong> updates <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>.
-        </div>
-        <button type="button" id="banner-gh-btn" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-accent text-on-primary font-medium shrink-0">Connect GitHub Token</button>
-      `;
-      main.prepend(banner);
-      banner.querySelector('#banner-gh-btn').onclick = () => openGhModal(false);
-    } else if (state.lastPublishSha) {
-      const banner = document.createElement('div');
-      banner.className = 'bg-badge-surface border border-badge-border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-badge-text';
-      banner.innerHTML = `
-        <span>Published live (commit <code class="font-mono">${esc(state.lastPublishSha)}</code>). GitHub Pages updates in ~30 seconds.</span>
-        <a href="https://hankstuidocom.github.io/HankStudio/" target="_blank" rel="noopener noreferrer" class="underline font-medium">Open Live HankStudio ↗</a>
-      `;
-      main.prepend(banner);
-    }
-
     if (window.lucide) lucide.createIcons();
   }
 
@@ -507,7 +516,8 @@
     const logoFileInp = form.querySelector('#modal-logo-file');
     const logoUrlInp = form.querySelector('input[name="logoUrl"]');
     const projFileInp = form.querySelector('#modal-project-file');
-    const sizeInp = form.querySelector('input[name="sizeMb"]');
+    const sizeNumInp = form.querySelector('input[name="sizeNum"]');
+    const sizeUnitSel = form.querySelector('select[name="sizeUnit"]');
     const targetUrlInp = form.querySelector(`input[name="${urlFieldName}"]`);
 
     if (logoFileInp && logoUrlInp) {
@@ -530,22 +540,25 @@
       });
     }
 
-    if (projFileInp && sizeInp && targetUrlInp) {
+    if (projFileInp && sizeNumInp && sizeUnitSel && targetUrlInp) {
       projFileInp.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        sizeInp.value = formatMb(file.size);
+        const formatted = formatMb(file.size);
+        const parts = parseSizeParts(formatted);
+        sizeNumInp.value = parts.num;
+        sizeUnitSel.value = parts.unit;
         if (state.gh.token) {
           try {
             toast('Uploading file to GitHub...', 'info');
             const path = await uploadFileToGitHub(file, 'uploads');
             targetUrlInp.value = path;
-            toast(`Uploaded ${file.name} (${sizeInp.value})`, 'success');
+            toast(`Uploaded ${file.name} (${formatted})`, 'success');
           } catch (err) {
             toast(`Upload failed: ${err.message}`, 'error');
           }
         } else {
-          toast(`Set MB size to ${sizeInp.value}. Connect GitHub Token to upload file to repo.`, 'info');
+          toast(`Set size to ${formatted}. Connect GitHub Token to upload file to repo.`, 'info');
         }
       });
     }
@@ -570,9 +583,7 @@
         </label>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label class="text-xs text-on-surface-secondary">MB Size
-          <input name="sizeMb" value="${esc(p.sizeMb || '')}" placeholder="e.g. 14.2 MB" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
-        </label>
+        ${renderSizeInputHtml(p.sizeMb || '', 'File Size (KB / MB / GB)')}
         <label class="text-xs text-on-surface-secondary">Fallback Icon (Lucide)
           <input name="icon" value="${esc(p.icon || 'box')}" placeholder="shopping-cart, file-text, box" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
         </label>
@@ -616,7 +627,7 @@
           id: isNew ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : p.id,
           name,
           version: String(fd.get('version')).trim(),
-          sizeMb: String(fd.get('sizeMb')).trim(),
+          sizeMb: combineSizeParts(fd.get('sizeNum'), fd.get('sizeUnit')),
           logoUrl: String(fd.get('logoUrl')).trim(),
           description: String(fd.get('description')).trim(),
           platforms: platforms.length ? platforms : ['web'],
@@ -651,9 +662,7 @@
         </label>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label class="text-xs text-on-surface-secondary">MB Size (optional)
-          <input name="sizeMb" value="${esc(t.sizeMb || '')}" placeholder="e.g. 1.2 MB" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
-        </label>
+        ${renderSizeInputHtml(t.sizeMb || '', 'File Size (KB / MB / GB, optional)')}
         <label class="text-xs text-on-surface-secondary">Fallback Icon (Lucide)
           <input name="icon" value="${esc(t.icon || 'wrench')}" placeholder="wrench, globe, calculator" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
         </label>
@@ -685,7 +694,7 @@
           id: isNew ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : t.id,
           name,
           category: String(fd.get('category')).trim(),
-          sizeMb: String(fd.get('sizeMb')).trim(),
+          sizeMb: combineSizeParts(fd.get('sizeNum'), fd.get('sizeUnit')),
           logoUrl: String(fd.get('logoUrl')).trim(),
           url: String(fd.get('url')).trim(),
           description: String(fd.get('description')).trim(),
