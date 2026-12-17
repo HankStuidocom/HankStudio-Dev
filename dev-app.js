@@ -7,7 +7,7 @@
   const DRAFT_KEY = 'hs_dev_draft_data';
   const GH_CONFIG_KEY = 'hs_dev_gh_config';
 
-  const DEFAULT_GH = { owner: 'HankStuidocom', repo: 'HankStudio', branch: 'main', token: '' };
+  const DEFAULT_GH = { owner: 'HankStuidocom', repo: 'HankStudio', branch: 'main', token: '', workerUrl: '', uploadSecret: '' };
   const LIVE_DATA_URL = 'https://hankstuidocom.github.io/HankStudio/data/studio-data.json';
 
   const FALLBACK_DATA = {
@@ -424,6 +424,15 @@
       <label class="text-xs text-on-surface-secondary">GitHub Personal Access Token (repo scope)
         <input name="token" type="password" value="${esc(state.gh.token)}" placeholder="ghp_... or github_pat_..." class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
       </label>
+      <div class="pt-3 border-t border-border-subtle flex flex-col gap-3">
+        <div class="text-xs font-semibold text-on-surface">Cloudflare R2 Download Worker (Large Files &gt; 25 MB)</div>
+        <label class="text-xs text-on-surface-secondary">Worker URL
+          <input name="workerUrl" type="url" value="${esc(state.gh.workerUrl || '')}" placeholder="https://hankstudio-downloads.YOUR-SUBDOMAIN.workers.dev" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-xs text-on-surface" />
+        </label>
+        <label class="text-xs text-on-surface-secondary">Worker Admin Upload Secret
+          <input name="uploadSecret" type="password" value="${esc(state.gh.uploadSecret || '')}" placeholder="Your ADMIN_UPLOAD_SECRET" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-xs text-on-surface" />
+        </label>
+      </div>
       `,
       (fd) => {
         const token = String(fd.get('token')).trim();
@@ -431,9 +440,11 @@
           owner: String(fd.get('owner')).trim(),
           repo: String(fd.get('repo')).trim(),
           branch: String(fd.get('branch')).trim(),
-          token
+          token,
+          workerUrl: String(fd.get('workerUrl')).trim().replace(/\/+$/, ''),
+          uploadSecret: String(fd.get('uploadSecret')).trim()
         });
-        toast('GitHub connection saved', 'success');
+        toast('Connection settings saved', 'success');
         if (autoPublish && token) {
           setTimeout(() => publishToGitHub(), 50);
         }
@@ -511,6 +522,80 @@
     if (window.lucide) lucide.createIcons();
   }
 
+  async function uploadFileToR2(file, storageKey, onProgress) {
+    const base = String(state.gh.workerUrl || '').replace(/\/+$/, '');
+    const secret = String(state.gh.uploadSecret || '');
+    if (!base || !secret) throw new Error('Worker URL and Upload Secret are required');
+
+    const CHUNK_SIZE = 10 * 1024 * 1024; // 10 MB per part
+    if (file.size <= CHUNK_SIZE) {
+      if (onProgress) onProgress(15);
+      const res = await fetch(`${base}/api/upload?key=${encodeURIComponent(storageKey)}&overwrite=1`, {
+        method: 'POST',
+        headers: { 'X-Admin-Secret': secret },
+        body: file
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+      if (onProgress) onProgress(100);
+      return data;
+    }
+
+    // Multipart upload for large files (> 10 MB)
+    const createRes = await fetch(`${base}/api/multipart/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': secret },
+      body: JSON.stringify({ key: storageKey, overwrite: true })
+    });
+    const createData = await createRes.json().catch(() => ({}));
+    if (!createRes.ok) throw new Error(createData.error || `Multipart init failed (${createRes.status})`);
+
+    const { uploadId } = createData;
+    const totalParts = Math.ceil(file.size / CHUNK_SIZE);
+    const parts = [];
+
+    try {
+      for (let partNum = 1; partNum <= totalParts; partNum++) {
+        const start = (partNum - 1) * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const chunk = file.slice(start, end);
+
+        let uploaded = null;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const partRes = await fetch(
+            `${base}/api/multipart/part?key=${encodeURIComponent(storageKey)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNum}`,
+            { method: 'PUT', headers: { 'X-Admin-Secret': secret }, body: chunk }
+          );
+          const partData = await partRes.json().catch(() => ({}));
+          if (partRes.ok) {
+            uploaded = { partNumber: partNum, etag: partData.etag };
+            break;
+          }
+          if (attempt === 2) throw new Error(partData.error || `Part ${partNum} failed`);
+        }
+        parts.push(uploaded);
+        if (onProgress) onProgress(Math.round((partNum / totalParts) * 95));
+      }
+
+      const compRes = await fetch(`${base}/api/multipart/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': secret },
+        body: JSON.stringify({ key: storageKey, uploadId, parts })
+      });
+      const compData = await compRes.json().catch(() => ({}));
+      if (!compRes.ok) throw new Error(compData.error || `Multipart complete failed (${compRes.status})`);
+      if (onProgress) onProgress(100);
+      return compData;
+    } catch (err) {
+      await fetch(`${base}/api/multipart/abort`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': secret },
+        body: JSON.stringify({ key: storageKey, uploadId })
+      }).catch(() => {});
+      throw err;
+    }
+  }
+
   function bindLogoAndFileUploads(form, urlFieldName) {
     bindIconPicker(form);
     const logoFileInp = form.querySelector('#modal-logo-file');
@@ -519,6 +604,12 @@
     const sizeNumInp = form.querySelector('input[name="sizeNum"]');
     const sizeUnitSel = form.querySelector('select[name="sizeUnit"]');
     const targetUrlInp = form.querySelector(`input[name="${urlFieldName}"]`);
+    const storageKeyInp = form.querySelector('input[name="storageKey"]');
+    const fileNameInp = form.querySelector('input[name="fileName"]');
+    const nameInp = form.querySelector('input[name="name"]');
+    const progressWrap = form.querySelector('#modal-upload-progress');
+    const progressBar = form.querySelector('#modal-upload-bar');
+    const progressText = form.querySelector('#modal-upload-text');
 
     if (logoFileInp && logoUrlInp) {
       logoFileInp.addEventListener('change', async (e) => {
@@ -548,17 +639,48 @@
         const parts = parseSizeParts(formatted);
         sizeNumInp.value = parts.num;
         sizeUnitSel.value = parts.unit;
+
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const slug = String(nameInp?.value || 'app').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'app';
+
+        // Prefer Cloudflare R2 Worker if configured (supports > 25 MB multipart)
+        if (state.gh.workerUrl && state.gh.uploadSecret) {
+          const r2Key = `${slug}/${safeName}`;
+          if (progressWrap) progressWrap.classList.remove('hidden');
+          try {
+            await uploadFileToR2(file, r2Key, (pct) => {
+              if (progressBar) progressBar.style.width = `${pct}%`;
+              if (progressText) progressText.textContent = `Uploading to R2: ${pct}%`;
+            });
+            if (storageKeyInp) storageKeyInp.value = r2Key;
+            if (fileNameInp) fileNameInp.value = safeName;
+            targetUrlInp.value = `${state.gh.workerUrl}/download/${slug}`;
+            toast(`Uploaded ${safeName} to R2 (${formatted})`, 'success');
+          } catch (err) {
+            toast(`R2 upload failed: ${err.message}`, 'error');
+          } finally {
+            setTimeout(() => { if (progressWrap) progressWrap.classList.add('hidden'); }, 1500);
+          }
+          return;
+        }
+
+        // Fallback: GitHub Contents API (<= 25 MB)
         if (state.gh.token) {
+          if (file.size > 25 * 1024 * 1024) {
+            toast('File is over 25 MB. Connect Cloudflare Worker in GitHub Token settings for large files.', 'error');
+            return;
+          }
           try {
             toast('Uploading file to GitHub...', 'info');
             const path = await uploadFileToGitHub(file, 'uploads');
             targetUrlInp.value = path;
+            if (fileNameInp) fileNameInp.value = safeName;
             toast(`Uploaded ${file.name} (${formatted})`, 'success');
           } catch (err) {
             toast(`Upload failed: ${err.message}`, 'error');
           }
         } else {
-          toast(`Set size to ${formatted}. Connect GitHub Token to upload file to repo.`, 'info');
+          toast(`Set size to ${formatted}. Connect Worker or GitHub Token to upload.`, 'info');
         }
       });
     }
@@ -599,12 +721,18 @@
       </div>
       <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2">
         <label class="text-xs text-on-surface-secondary">Download / Project URL
-          <input name="downloadUrl" value="${esc(p.downloadUrl)}" placeholder="uploads/app.apk or GitHub Release direct URL" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+          <input name="downloadUrl" value="${esc(p.downloadUrl)}" placeholder="https://YOUR-WORKER.workers.dev/download/... or uploads/app.apk" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
         </label>
-        ${/mediafire\.com|mega\.nz/i.test(p.downloadUrl || '') ? `<p class="text-[11px] text-amber-400">MediaFire/Mega links are webpages and cannot download inside HankStudio. Upload your file below instead.</p>` : ''}
-        <label class="text-xs text-on-surface-secondary">Upload App / Project File (recommended — downloads directly on HankStudio)
+        <input type="hidden" name="storageKey" value="${esc(p.storageKey || '')}" />
+        <input type="hidden" name="fileName" value="${esc(p.fileName || '')}" />
+        ${/mediafire\.com|mega\.nz/i.test(p.downloadUrl || '') ? `<p class="text-[11px] text-amber-400">MediaFire/Mega links are webpages. Upload your file below (R2 or GitHub) for direct in-site download.</p>` : ''}
+        <label class="text-xs text-on-surface-secondary">Upload App / Project File (R2 large files or GitHub &le;25 MB)
           <input id="modal-project-file" type="file" class="mt-1 block w-full text-xs text-on-surface-secondary file:mr-3 file:py-1 file:px-3 file:rounded file:border file:border-border file:bg-surface file:text-on-surface" />
         </label>
+        <div id="modal-upload-progress" class="hidden flex flex-col gap-1">
+          <div class="w-full h-1.5 bg-surface rounded-full overflow-hidden"><div id="modal-upload-bar" class="h-full bg-accent transition-all" style="width:0%"></div></div>
+          <span id="modal-upload-text" class="text-[11px] font-mono text-accent-hover">Uploading...</span>
+        </div>
       </div>
       <label class="text-xs text-on-surface-secondary">Description
         <textarea name="description" rows="2" required class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface">${esc(p.description)}</textarea>
@@ -634,6 +762,8 @@
           platforms: platforms.length ? platforms : ['web'],
           icon: String(fd.get('icon')).trim() || 'box',
           downloadUrl: String(fd.get('downloadUrl')).trim() || 'downloads.html',
+          storageKey: String(fd.get('storageKey') || '').trim(),
+          fileName: String(fd.get('fileName') || '').trim(),
           launchUrl: 'downloads.html',
           status: 'Active'
         };
