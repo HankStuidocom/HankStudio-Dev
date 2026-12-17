@@ -27,6 +27,17 @@
       youtubeUrl: '',
       discordUrl: ''
     },
+    about: {
+      heading: 'About HankStudio',
+      founderName: 'Santhosh Kumar K',
+      founderInitials: 'SK',
+      founderRole: 'Founder & Independent Developer · HankStudio',
+      badge1: 'B.Com (General)',
+      badge2: 'Pursuing MBA',
+      missionTitle: 'Built for Reliability, Speed & Everyday Clarity',
+      bio1: 'Having completed a B.Com (General) and currently pursuing an MBA, I combine structured business thinking with focused software engineering to build tools that solve real workflows without unnecessary complexity.',
+      bio2: 'Every HankStudio release—from GroceryMom and AttendEase to Velxora PDF Editor and our browser utilities—is held to strict software quality standards: lightweight installers, clean architecture, responsive performance, and dependable offline-first privacy.'
+    },
     products: [
       { id: 'grocerymom', name: 'GroceryMom', version: 'v2.5', description: 'Smart grocery and budget management app.', platforms: ['android', 'web'], icon: 'shopping-cart', downloadUrl: 'https://github.com/HankStuidocom/GroceryMom', launchUrl: 'downloads.html', status: 'Active' },
       { id: 'attendease', name: 'AttendEase', version: 'v8.5', description: 'Student attendance tracker and safe bunk calculator with cloud sync.', platforms: ['android', 'web'], icon: 'calendar-check', downloadUrl: 'https://github.com/HankStuidocom/AttendEase-v8.5', launchUrl: 'downloads.html', status: 'Active' },
@@ -82,7 +93,11 @@
   function loadDraft() {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.about) parsed.about = structuredClone(FALLBACK_DATA.about);
+        return parsed;
+      }
     } catch {}
     return structuredClone(FALLBACK_DATA);
   }
@@ -429,22 +444,28 @@
   function openToolModal(index = -1) {
     const isNew = index < 0;
     const t = isNew
-      ? { id: '', name: '', description: '', category: 'Utility', icon: 'wrench' }
+      ? { id: '', name: '', description: '', category: 'Web', icon: 'wrench', url: '' }
       : state.data.freeTools[index];
 
     openModal(
-      isNew ? 'Add Free Tool' : `Edit ${t.name}`,
+      isNew ? 'Add Web Tool' : `Edit ${t.name}`,
       `
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label class="text-xs text-on-surface-secondary">Tool Name
+        <label class="text-xs text-on-surface-secondary">Web Tool Name
           <input name="name" required value="${esc(t.name)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
         </label>
         <label class="text-xs text-on-surface-secondary">Category
           <input name="category" required value="${esc(t.category)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
         </label>
       </div>
+      <label class="text-xs text-on-surface-secondary">Website URL (clicking this tool card opens this link automatically)
+        <input name="url" type="url" value="${esc(t.url || '')}" placeholder="https://example.com (leave blank for built-in tool)" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+      </label>
       <label class="text-xs text-on-surface-secondary">Description
         <input name="description" required value="${esc(t.description)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+      </label>
+      <label class="text-xs text-on-surface-secondary">Lucide Icon Name
+        <input name="icon" value="${esc(t.icon || 'wrench')}" placeholder="wrench, globe, calculator, code" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
       </label>
       `,
       (fd) => {
@@ -453,8 +474,9 @@
           id: isNew ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : t.id,
           name,
           category: String(fd.get('category')).trim(),
+          url: String(fd.get('url')).trim(),
           description: String(fd.get('description')).trim(),
-          icon: t.icon || 'wrench'
+          icon: String(fd.get('icon')).trim() || 'wrench'
         };
         if (isNew) state.data.freeTools.push(item);
         else state.data.freeTools[index] = item;
@@ -498,7 +520,7 @@
             <div class="text-3xl font-bold text-on-surface mt-1">${downloads.length}</div>
           </div>
           <div class="bg-surface border border-border rounded-xl p-5">
-            <div class="text-xs text-on-surface-secondary">Free Web Tools</div>
+            <div class="text-xs text-on-surface-secondary">Web Tools</div>
             <div class="text-3xl font-bold text-accent-hover mt-1">${freeTools.length}</div>
           </div>
         </div>
@@ -645,22 +667,23 @@
       });
       main.querySelectorAll('[data-del-file]').forEach(b => b.onclick = () => deleteUploadedFile(b.dataset.delFile, b.dataset.sha));
     } else if (state.tab === 'tools') {
-      titleEl.textContent = 'Free Tools';
-      subEl.textContent = 'Manage the free browser tools listed on HankStudio';
+      titleEl.textContent = 'Web Tools';
+      subEl.textContent = 'Manage Web Tools on the main page & Web Tools directory (clicking opens their Website URL)';
       main.innerHTML = `
         <div class="flex justify-between items-center">
-          <span class="text-xs text-on-surface-secondary">${freeTools.length} tools</span>
-          <button id="add-tool-btn" type="button" class="px-3.5 py-2 rounded-lg bg-primary hover:bg-accent text-on-primary text-xs font-medium">+ Add Tool</button>
+          <span class="text-xs text-on-surface-secondary">${freeTools.length} web tools</span>
+          <button id="add-tool-btn" type="button" class="px-3.5 py-2 rounded-lg bg-primary hover:bg-accent text-on-primary text-xs font-medium">+ Add Web Tool</button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           ${freeTools.map((t, i) => `
             <div class="bg-surface border border-border rounded-xl p-4 flex items-center justify-between gap-3">
-              <div>
+              <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="text-sm font-medium text-on-surface">${esc(t.name)}</span>
+                  <span class="text-sm font-medium text-on-surface truncate">${esc(t.name)}</span>
                   <span class="text-[11px] px-2 py-0.5 rounded bg-canvas border border-border text-on-surface-secondary">${esc(t.category)}</span>
                 </div>
-                <p class="text-xs text-on-surface-secondary mt-1">${esc(t.description)}</p>
+                <p class="text-xs text-on-surface-secondary mt-1 truncate">${esc(t.description)}</p>
+                ${t.url ? `<p class="text-[11px] font-mono text-accent-hover mt-1 truncate">↗ ${esc(t.url)}</p>` : ''}
               </div>
               <div class="flex gap-2 shrink-0">
                 <button type="button" data-edit-tool="${i}" class="px-2.5 py-1 rounded bg-surface-elevated border border-border text-xs text-on-surface">Edit</button>
@@ -678,6 +701,65 @@
         saveDraft(); render();
         toast(`Deleted ${removed.name}`, 'info');
       });
+    } else if (state.tab === 'about') {
+      const a = state.data.about || FALLBACK_DATA.about;
+      titleEl.textContent = 'About Page';
+      subEl.textContent = 'Edit the founder profile, mission, and bio shown on HankStudio About page';
+      main.innerHTML = `
+        <form id="about-page-form" class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="text-xs text-on-surface-secondary">Page Heading
+              <input name="heading" required value="${esc(a.heading)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Founder Name
+              <input name="founderName" required value="${esc(a.founderName)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="text-xs text-on-surface-secondary">Initials
+              <input name="founderInitials" maxlength="4" value="${esc(a.founderInitials)}" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Badge 1
+              <input name="badge1" value="${esc(a.badge1)}" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Badge 2
+              <input name="badge2" value="${esc(a.badge2)}" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+          </div>
+          <label class="text-xs text-on-surface-secondary">Role / Subtitle
+            <input name="founderRole" value="${esc(a.founderRole)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+          </label>
+          <label class="text-xs text-on-surface-secondary">Mission Title
+            <input name="missionTitle" value="${esc(a.missionTitle)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+          </label>
+          <label class="text-xs text-on-surface-secondary">Bio Paragraph 1
+            <textarea name="bio1" rows="3" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface">${esc(a.bio1)}</textarea>
+          </label>
+          <label class="text-xs text-on-surface-secondary">Bio Paragraph 2
+            <textarea name="bio2" rows="3" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface">${esc(a.bio2)}</textarea>
+          </label>
+          <div class="flex justify-end">
+            <button type="submit" class="px-4 py-2 rounded-lg bg-primary hover:bg-accent text-on-primary text-xs font-medium">Save About Page</button>
+          </div>
+        </form>
+      `;
+      main.querySelector('#about-page-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        state.data.about = {
+          heading: String(fd.get('heading')).trim(),
+          founderName: String(fd.get('founderName')).trim(),
+          founderInitials: String(fd.get('founderInitials')).trim() || 'HK',
+          founderRole: String(fd.get('founderRole')).trim(),
+          badge1: String(fd.get('badge1')).trim(),
+          badge2: String(fd.get('badge2')).trim(),
+          missionTitle: String(fd.get('missionTitle')).trim(),
+          bio1: String(fd.get('bio1')).trim(),
+          bio2: String(fd.get('bio2')).trim()
+        };
+        saveDraft();
+        toast('About Page saved to draft', 'success');
+      };
     } else if (state.tab === 'settings') {
       titleEl.textContent = 'Studio & GitHub Settings';
       subEl.textContent = 'Configure studio details and connect GitHub for live publishing';
