@@ -599,9 +599,10 @@
       </div>
       <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2">
         <label class="text-xs text-on-surface-secondary">Download / Project URL
-          <input name="downloadUrl" value="${esc(p.downloadUrl)}" placeholder="https://... or uploads/app.apk" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+          <input name="downloadUrl" value="${esc(p.downloadUrl)}" placeholder="uploads/app.apk or GitHub Release direct URL" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
         </label>
-        <label class="text-xs text-on-surface-secondary">Upload App / Project File (auto-sets MB Size)
+        ${/mediafire\.com|mega\.nz/i.test(p.downloadUrl || '') ? `<p class="text-[11px] text-amber-400">MediaFire/Mega links are webpages and cannot download inside HankStudio. Upload your file below instead.</p>` : ''}
+        <label class="text-xs text-on-surface-secondary">Upload App / Project File (recommended — downloads directly on HankStudio)
           <input id="modal-project-file" type="file" class="mt-1 block w-full text-xs text-on-surface-secondary file:mr-3 file:py-1 file:px-3 file:rounded file:border file:border-border file:bg-surface file:text-on-surface" />
         </label>
       </div>
