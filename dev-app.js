@@ -185,7 +185,7 @@
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {})
     };
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, { cache: 'no-store', ...options, headers });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.message || `GitHub API error (${res.status})`);
     return json;
@@ -218,13 +218,16 @@
     }
     try {
       const path = 'data/studio-data.json';
-      let sha;
-      try {
-        const existing = await ghRequest(`contents/${path}?ref=${state.gh.branch}`);
-        sha = existing.sha;
-      } catch {}
+      const getLatestSha = async () => {
+        try {
+          const existing = await ghRequest(`contents/${path}?ref=${state.gh.branch}&t=${Date.now()}`);
+          return existing.sha;
+        } catch {
+          return undefined;
+        }
+      };
 
-      const result = await ghRequest(`contents/${path}`, {
+      const putFile = async (sha) => ghRequest(`contents/${path}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -234,6 +237,19 @@
           ...(sha ? { sha } : {})
         })
       });
+
+      let sha = await getLatestSha();
+      let result;
+      try {
+        result = await putFile(sha);
+      } catch (firstErr) {
+        if (String(firstErr.message || '').includes('does not match')) {
+          sha = await getLatestSha();
+          result = await putFile(sha);
+        } else {
+          throw firstErr;
+        }
+      }
       state.lastPublishSha = result?.commit?.sha ? result.commit.sha.slice(0, 7) : 'pushed';
       render();
       toast(`Published live (${state.lastPublishSha})! Site updates in ~30s.`, 'success');
