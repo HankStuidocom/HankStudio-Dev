@@ -27,6 +27,12 @@
       secondaryBtn: 'Try Web Tools',
       featuredHeading: 'Our Featured Products',
       webToolsHeading: 'Web Tools',
+      toolsIllustration: 'images/image_1.png',
+      promoTitle: 'Build Smarter with HankStudio',
+      promoText: 'Innovative software & useful tools for everyone.',
+      promoBtn: 'Explore Now',
+      newsletterTitle: 'Stay Updated',
+      newsletterSubtitle: 'Get updates on new releases, features and more.',
       customBlocks: []
     },
     about: {
@@ -359,7 +365,47 @@
     );
   }
 
+  const ICON_LIBRARY = [
+    'shopping-cart', 'calendar-check', 'file-text', 'clipboard-check', 'box', 'package',
+    'wrench', 'globe', 'calculator', 'code', 'braces', 'image', 'minimize-2', 'type',
+    'align-left', 'files', 'file-image', 'smartphone', 'monitor', 'rocket', 'sparkles',
+    'shield', 'zap', 'database'
+  ];
+
+  function renderIconPickerHtml(selectedIcon) {
+    return `
+      <div>
+        <span class="block text-xs text-on-surface-secondary mb-1.5">Built-in Icon Library (click to select)</span>
+        <div class="grid grid-cols-8 gap-1.5">
+          ${ICON_LIBRARY.map(ic => {
+            const active = ic === selectedIcon;
+            return `<button type="button" data-pick-icon="${ic}" title="${ic}" class="hs-icon-pick h-9 rounded-lg border flex items-center justify-center transition-colors ${active ? 'bg-accent-tint border-accent text-accent-hover' : 'bg-surface border-border text-on-surface-secondary hover:text-on-surface'}"><i data-lucide="${ic}" class="w-4 h-4"></i></button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindIconPicker(form) {
+    const iconInp = form.querySelector('input[name="icon"]');
+    const logoUrlInp = form.querySelector('input[name="logoUrl"]');
+    if (!iconInp) return;
+    form.querySelectorAll('.hs-icon-pick').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = btn.dataset.pickIcon;
+        iconInp.value = chosen;
+        if (logoUrlInp) logoUrlInp.value = '';
+        form.querySelectorAll('.hs-icon-pick').forEach((b) => {
+          const isSel = b.dataset.pickIcon === chosen;
+          b.className = `hs-icon-pick h-9 rounded-lg border flex items-center justify-center transition-colors ${isSel ? 'bg-accent-tint border-accent text-accent-hover' : 'bg-surface border-border text-on-surface-secondary hover:text-on-surface'}`;
+        });
+      });
+    });
+    if (window.lucide) lucide.createIcons();
+  }
+
   function bindLogoAndFileUploads(form, urlFieldName) {
+    bindIconPicker(form);
     const logoFileInp = form.querySelector('#modal-logo-file');
     const logoUrlInp = form.querySelector('input[name="logoUrl"]');
     const projFileInp = form.querySelector('#modal-project-file');
@@ -433,12 +479,13 @@
           <input name="icon" value="${esc(p.icon || 'box')}" placeholder="shopping-cart, file-text, box" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
         </label>
       </div>
-      <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2">
-        <label class="text-xs text-on-surface-secondary">Custom Logo URL (or upload image below)
-          <input name="logoUrl" value="${esc(p.logoUrl || '')}" placeholder="https://... or uploads/logos/icon.png" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
-        </label>
-        <label class="text-xs text-on-surface-secondary">Upload Custom Logo Image
+      <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2.5">
+        ${renderIconPickerHtml(p.icon || 'box')}
+        <label class="text-xs text-on-surface-secondary">Or Upload Custom Icon / Logo Image
           <input id="modal-logo-file" type="file" accept="image/*" class="mt-1 block w-full text-xs text-on-surface-secondary file:mr-3 file:py-1 file:px-3 file:rounded file:border file:border-border file:bg-surface file:text-on-surface" />
+        </label>
+        <label class="text-xs text-on-surface-secondary">Custom Logo URL (auto-filled on upload)
+          <input name="logoUrl" value="${esc(p.logoUrl || '')}" placeholder="https://... or uploads/logos/icon.png" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
         </label>
       </div>
       <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2">
@@ -513,12 +560,13 @@
           <input name="icon" value="${esc(t.icon || 'wrench')}" placeholder="wrench, globe, calculator" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
         </label>
       </div>
-      <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2">
-        <label class="text-xs text-on-surface-secondary">Custom Logo URL (or upload image below)
-          <input name="logoUrl" value="${esc(t.logoUrl || '')}" placeholder="https://... or uploads/logos/tool.png" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
-        </label>
-        <label class="text-xs text-on-surface-secondary">Upload Custom Logo Image
+      <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2.5">
+        ${renderIconPickerHtml(t.icon || 'wrench')}
+        <label class="text-xs text-on-surface-secondary">Or Upload Custom Icon / Logo Image
           <input id="modal-logo-file" type="file" accept="image/*" class="mt-1 block w-full text-xs text-on-surface-secondary file:mr-3 file:py-1 file:px-3 file:rounded file:border file:border-border file:bg-surface file:text-on-surface" />
+        </label>
+        <label class="text-xs text-on-surface-secondary">Custom Logo URL (auto-filled on upload)
+          <input name="logoUrl" value="${esc(t.logoUrl || '')}" placeholder="https://... or uploads/logos/tool.png" class="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-on-surface" />
         </label>
       </div>
       <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col gap-2">
@@ -614,10 +662,10 @@
       const h = home || FALLBACK_DATA.home;
       const blocks = Array.isArray(h.customBlocks) ? h.customBlocks : [];
       titleEl.textContent = 'Home Page';
-      subEl.textContent = 'Edit hero text, headings, and add or delete custom cards on your HankStudio Home page';
+      subEl.textContent = 'Edit every section shown on your HankStudio Home page';
       main.innerHTML = `
         <form id="home-edit-form" class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-4">
-          <h3 class="text-sm font-semibold text-on-surface">Hero &amp; Section Headings</h3>
+          <h3 class="text-sm font-semibold text-on-surface">Hero, Promo Card &amp; Newsletter</h3>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label class="text-xs text-on-surface-secondary">Top Badge
               <input name="badge" value="${esc(h.badge)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
@@ -637,12 +685,34 @@
               <input name="secondaryBtn" value="${esc(h.secondaryBtn)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
             </label>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label class="text-xs text-on-surface-secondary">Products Section Heading
               <input name="featuredHeading" value="${esc(h.featuredHeading)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
             </label>
             <label class="text-xs text-on-surface-secondary">Web Tools Section Heading
               <input name="webToolsHeading" value="${esc(h.webToolsHeading)}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Web Tools Illustration URL
+              <input name="toolsIllustration" value="${esc(h.toolsIllustration || 'images/image_1.png')}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border-subtle">
+            <label class="text-xs text-on-surface-secondary">Sidebar Promo Title
+              <input name="promoTitle" value="${esc(h.promoTitle || 'Build Smarter with HankStudio')}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Sidebar Promo Text
+              <input name="promoText" value="${esc(h.promoText || 'Innovative software & useful tools for everyone.')}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Sidebar Promo Button
+              <input name="promoBtn" value="${esc(h.promoBtn || 'Explore Now')}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="text-xs text-on-surface-secondary">Newsletter Heading
+              <input name="newsletterTitle" value="${esc(h.newsletterTitle || 'Stay Updated')}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
+            </label>
+            <label class="text-xs text-on-surface-secondary">Newsletter Subtitle
+              <input name="newsletterSubtitle" value="${esc(h.newsletterSubtitle || 'Get updates on new releases, features and more.')}" class="mt-1 w-full bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
             </label>
           </div>
           <div class="flex justify-end">
@@ -650,11 +720,59 @@
           </div>
         </form>
 
+        <!-- Featured Products on Home -->
+        <div class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-on-surface">Featured Products on Home (${products.length})</h3>
+            <button id="home-add-prod-btn" type="button" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-accent text-on-primary text-xs font-medium">+ Add Product</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${products.map((p, i) => `
+              <div class="bg-canvas border border-border rounded-lg p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  ${renderItemThumb(p.logoUrl, p.icon)}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2"><span class="text-xs font-semibold text-on-surface truncate">${esc(p.name)}</span><span class="font-mono text-[10px] text-badge-text">${esc(p.version)}</span></div>
+                    <p class="text-[11px] text-on-surface-secondary truncate">${esc(p.description)}</p>
+                  </div>
+                </div>
+                <div class="flex gap-1.5 shrink-0">
+                  <button type="button" data-home-edit-prod="${i}" class="px-2.5 py-1 rounded bg-surface border border-border text-xs text-on-surface">Edit</button>
+                  <button type="button" data-home-del-prod="${i}" class="px-2.5 py-1 rounded bg-surface border border-border text-xs text-red-400">Delete</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Web Tools on Home -->
+        <div class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-on-surface">Web Tools on Home (${freeTools.length})</h3>
+            <button id="home-add-tool-btn" type="button" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-accent text-on-primary text-xs font-medium">+ Add Web Tool</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            ${freeTools.map((t, i) => `
+              <div class="bg-canvas border border-border rounded-lg p-3 flex flex-col justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${renderItemThumb(t.logoUrl, t.icon || 'wrench')}
+                  <span class="text-xs font-medium text-on-surface truncate">${esc(t.name)}</span>
+                </div>
+                <div class="flex justify-end gap-1.5">
+                  <button type="button" data-home-edit-tool="${i}" class="px-2 py-1 rounded bg-surface border border-border text-[11px] text-on-surface">Edit</button>
+                  <button type="button" data-home-del-tool="${i}" class="px-2 py-1 rounded bg-surface border border-border text-[11px] text-red-400">Delete</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Custom Home Cards -->
         <div class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-4">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-sm font-semibold text-on-surface">Custom Home Page Cards</h3>
-              <p class="text-xs text-on-surface-secondary">Add announcements, featured links, or delete any custom card from Home.</p>
+              <p class="text-xs text-on-surface-secondary">Add extra cards or announcements to Home, or delete them anytime.</p>
             </div>
             <button id="add-home-block-btn" type="button" class="px-3.5 py-2 rounded-lg bg-primary hover:bg-accent text-on-primary text-xs font-medium">+ Add Home Card</button>
           </div>
@@ -687,11 +805,31 @@
           primaryBtn: String(fd.get('primaryBtn')).trim(),
           secondaryBtn: String(fd.get('secondaryBtn')).trim(),
           featuredHeading: String(fd.get('featuredHeading')).trim(),
-          webToolsHeading: String(fd.get('webToolsHeading')).trim()
+          webToolsHeading: String(fd.get('webToolsHeading')).trim(),
+          toolsIllustration: String(fd.get('toolsIllustration')).trim() || 'images/image_1.png',
+          promoTitle: String(fd.get('promoTitle')).trim(),
+          promoText: String(fd.get('promoText')).trim(),
+          promoBtn: String(fd.get('promoBtn')).trim(),
+          newsletterTitle: String(fd.get('newsletterTitle')).trim(),
+          newsletterSubtitle: String(fd.get('newsletterSubtitle')).trim()
         };
         saveDraft();
         toast('Home Page saved to draft', 'success');
       };
+      main.querySelector('#home-add-prod-btn').onclick = () => openProductModal(-1);
+      main.querySelectorAll('[data-home-edit-prod]').forEach(b => b.onclick = () => openProductModal(Number(b.dataset.homeEditProd)));
+      main.querySelectorAll('[data-home-del-prod]').forEach(b => b.onclick = () => {
+        const removed = state.data.products.splice(Number(b.dataset.homeDelProd), 1)[0];
+        saveDraft(); render();
+        toast(`Deleted ${removed.name}`, 'info');
+      });
+      main.querySelector('#home-add-tool-btn').onclick = () => openToolModal(-1);
+      main.querySelectorAll('[data-home-edit-tool]').forEach(b => b.onclick = () => openToolModal(Number(b.dataset.homeEditTool)));
+      main.querySelectorAll('[data-home-del-tool]').forEach(b => b.onclick = () => {
+        const removed = state.data.freeTools.splice(Number(b.dataset.homeDelTool), 1)[0];
+        saveDraft(); render();
+        toast(`Deleted ${removed.name}`, 'info');
+      });
       main.querySelector('#add-home-block-btn').onclick = () => openHomeBlockModal(-1);
       main.querySelectorAll('[data-edit-block]').forEach(b => b.onclick = () => openHomeBlockModal(Number(b.dataset.editBlock)));
       main.querySelectorAll('[data-del-block]').forEach(b => b.onclick = () => {
