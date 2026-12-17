@@ -206,9 +206,15 @@
 
   async function publishToGitHub() {
     if (!state.gh.token) {
-      toast('Add your GitHub Token first to publish live', 'error');
-      openGhModal();
+      toast('Enter your GitHub Token to publish live to HankStudio', 'info');
+      openGhModal(true);
       return;
+    }
+    const pubBtn = document.getElementById('publish-btn');
+    const origHtml = pubBtn ? pubBtn.innerHTML : '';
+    if (pubBtn) {
+      pubBtn.disabled = true;
+      pubBtn.innerHTML = '<span>Publishing...</span>';
     }
     try {
       const path = 'data/studio-data.json';
@@ -218,7 +224,7 @@
         sha = existing.sha;
       } catch {}
 
-      await ghRequest(`contents/${path}`, {
+      const result = await ghRequest(`contents/${path}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -228,9 +234,17 @@
           ...(sha ? { sha } : {})
         })
       });
-      toast('Published live! HankStudio will update in ~30 seconds.', 'success');
+      state.lastPublishSha = result?.commit?.sha ? result.commit.sha.slice(0, 7) : 'pushed';
+      render();
+      toast(`Published live (${state.lastPublishSha})! Site updates in ~30s.`, 'success');
     } catch (err) {
       toast(`Publish failed: ${err.message}`, 'error');
+    } finally {
+      if (pubBtn) {
+        pubBtn.disabled = false;
+        pubBtn.innerHTML = origHtml;
+        if (window.lucide) lucide.createIcons();
+      }
     }
   }
 
@@ -333,11 +347,14 @@
     };
   }
 
-  function openGhModal() {
+  function openGhModal(autoPublish = false) {
     openModal(
       'GitHub Live Publishing Connection',
       `
-      <p class="text-xs text-on-surface-secondary">Stored only in your browser's localStorage. Required to push edits and upload files directly to <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>.</p>
+      <div class="bg-canvas border border-border rounded-lg p-3 text-xs text-on-surface-secondary flex flex-col gap-2">
+        <p>To push edits (add/delete products, web tools, about page) directly to <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>, paste a GitHub Personal Access Token with <strong>repo</strong> access. It stays only in your browser.</p>
+        <a href="https://github.com/settings/tokens/new?scopes=repo&description=HankStudio-Developer" target="_blank" rel="noopener noreferrer" class="text-accent-hover hover:underline font-medium">1-Click Create GitHub Token (repo scope) ↗</a>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label class="text-xs text-on-surface-secondary">Owner
           <input name="owner" value="${esc(state.gh.owner)}" class="mt-1 w-full font-mono bg-canvas border border-border rounded-lg px-3 py-2 text-sm text-on-surface" />
@@ -354,13 +371,17 @@
       </label>
       `,
       (fd) => {
+        const token = String(fd.get('token')).trim();
         saveGhConfig({
           owner: String(fd.get('owner')).trim(),
           repo: String(fd.get('repo')).trim(),
           branch: String(fd.get('branch')).trim(),
-          token: String(fd.get('token')).trim()
+          token
         });
         toast('GitHub connection saved', 'success');
+        if (autoPublish && token) {
+          setTimeout(() => publishToGitHub(), 50);
+        }
       }
     );
   }
@@ -401,6 +422,28 @@
         });
       });
     });
+    // Status banner at top of workspace
+    if (!state.gh.token) {
+      const banner = document.createElement('div');
+      banner.className = 'bg-accent-tint/60 border border-accent-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs';
+      banner.innerHTML = `
+        <div class="text-on-surface">
+          <strong>Local Draft Mode:</strong> Edits &amp; deletes are saved in your browser. Connect your <strong>GitHub Token</strong> once so <strong>Publish Live</strong> updates <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>.
+        </div>
+        <button type="button" id="banner-gh-btn" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-accent text-on-primary font-medium shrink-0">Connect GitHub Token</button>
+      `;
+      main.prepend(banner);
+      banner.querySelector('#banner-gh-btn').onclick = () => openGhModal(false);
+    } else if (state.lastPublishSha) {
+      const banner = document.createElement('div');
+      banner.className = 'bg-badge-surface border border-badge-border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-badge-text';
+      banner.innerHTML = `
+        <span>Published live (commit <code class="font-mono">${esc(state.lastPublishSha)}</code>). GitHub Pages updates in ~30 seconds.</span>
+        <a href="https://hankstuidocom.github.io/HankStudio/" target="_blank" rel="noopener noreferrer" class="underline font-medium">Open Live HankStudio ↗</a>
+      `;
+      main.prepend(banner);
+    }
+
     if (window.lucide) lucide.createIcons();
   }
 
@@ -1009,6 +1052,28 @@
       };
     }
 
+    // Status banner at top of workspace
+    if (!state.gh.token) {
+      const banner = document.createElement('div');
+      banner.className = 'bg-accent-tint/60 border border-accent-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs';
+      banner.innerHTML = `
+        <div class="text-on-surface">
+          <strong>Local Draft Mode:</strong> Edits &amp; deletes are saved in your browser. Connect your <strong>GitHub Token</strong> once so <strong>Publish Live</strong> updates <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>.
+        </div>
+        <button type="button" id="banner-gh-btn" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-accent text-on-primary font-medium shrink-0">Connect GitHub Token</button>
+      `;
+      main.prepend(banner);
+      banner.querySelector('#banner-gh-btn').onclick = () => openGhModal(false);
+    } else if (state.lastPublishSha) {
+      const banner = document.createElement('div');
+      banner.className = 'bg-badge-surface border border-badge-border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-badge-text';
+      banner.innerHTML = `
+        <span>Published live (commit <code class="font-mono">${esc(state.lastPublishSha)}</code>). GitHub Pages updates in ~30 seconds.</span>
+        <a href="https://hankstuidocom.github.io/HankStudio/" target="_blank" rel="noopener noreferrer" class="underline font-medium">Open Live HankStudio ↗</a>
+      `;
+      main.prepend(banner);
+    }
+
     if (window.lucide) lucide.createIcons();
   }
 
@@ -1017,7 +1082,7 @@
     document.querySelectorAll('.dev-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => setTab(btn.dataset.tab));
     });
-    document.getElementById('gh-connect-btn').addEventListener('click', openGhModal);
+    document.getElementById('gh-connect-btn').addEventListener('click', () => openGhModal(false));
     document.getElementById('pull-btn').addEventListener('click', syncFromLive);
     document.getElementById('publish-btn').addEventListener('click', publishToGitHub);
     document.getElementById('export-btn').addEventListener('click', () => {
