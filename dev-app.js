@@ -349,10 +349,11 @@
 
   function openGhModal(autoPublish = false) {
     openModal(
-      'GitHub Live Publishing Connection',
+      'One-Time GitHub Setup (1-Click Publish)',
       `
       <div class="bg-canvas border border-border rounded-lg p-3 text-xs text-on-surface-secondary flex flex-col gap-2">
-        <p>To push edits (add/delete products, web tools, about page) directly to <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>, paste a GitHub Personal Access Token with <strong>repo</strong> access. It stays only in your browser.</p>
+        <p><strong>Why is this needed once?</strong> GitHub requires permission to edit <code class="font-mono text-accent-hover">${esc(state.gh.owner)}/${esc(state.gh.repo)}</code>, and tokens cannot be stored in public code for your security.</p>
+        <p><strong>Save it once:</strong> After you paste your token below and click <strong>Save Changes</strong>, it stays saved in your browser—every future click on <strong>Publish Live</strong> will connect and update HankStudio automatically in 1 click.</p>
         <a href="https://github.com/settings/tokens/new?scopes=repo&description=HankStudio-Developer" target="_blank" rel="noopener noreferrer" class="text-accent-hover hover:underline font-medium">1-Click Create GitHub Token (repo scope) ↗</a>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
