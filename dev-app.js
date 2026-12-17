@@ -243,7 +243,11 @@
       try {
         result = await putFile(sha);
       } catch (firstErr) {
-        if (String(firstErr.message || '').includes('does not match')) {
+        const msg = String(firstErr.message || '');
+        const shaMatch = msg.match(/does not match ([0-9a-f]{40})/i);
+        if (shaMatch) {
+          result = await putFile(shaMatch[1]);
+        } else if (msg.includes('does not match')) {
           sha = await getLatestSha();
           result = await putFile(sha);
         } else {
